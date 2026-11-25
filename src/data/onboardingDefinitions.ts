@@ -42,9 +42,6 @@ const literalBindings = (values: Record<string, unknown>) =>
 
 // Complete Join definition for Registry Agreement Template tpa-UCLM.
 const tpaUclm: DefinitionFactory = (agreementTemplate, guaranteeTemplates) => {
-    const projectFetcher = 'FT_SNAP_GQL_GITHUB_PROJECTV2_ITEMS';
-    const basicProjectFetcher = 'FT_GQL_GITHUB_PROJECTV2_ITEMS_BASIC';
-    const pullRequestFetcher = 'FT_HIST_GQL_GITHUB_PULL_REQUESTS';
     const columns: Record<GitHubColumn, string> = {
         inProgress: 'github_in_progress_columns',
         inReview: 'github_in_review_columns',
@@ -76,15 +73,13 @@ const tpaUclm: DefinitionFactory = (agreementTemplate, guaranteeTemplates) => {
         },
         COUNT_PR_MERGED_MEMBER: { member: 'username' },
     };
-    const projectFields: Record<string, ValueBinding> = {
-        projectIds: { answer: 'github_project', path: 'id', transform: 'toArray' },
-        statusFieldId: { answer: 'github_status_field', path: 'id' },
-        installationId: { integration: 'github' },
-    };
     const fetchers: Record<string, Record<string, ValueBinding>> = {
-        [projectFetcher]: projectFields,
-        [basicProjectFetcher]: projectFields,
-        [pullRequestFetcher]: {
+        FT_SNAP_GQL_GITHUB_PROJECTV2_ITEMS: {
+            projectIds: { answer: 'github_project', path: 'id', transform: 'toArray' },
+            statusFieldId: { answer: 'github_status_field', path: 'id' },
+            installationId: { integration: 'github' },
+        },
+        FT_HIST_GQL_GITHUB_PULL_REQUESTS: {
             owner: { answer: 'github_repository', path: 'owner' },
             repository: { answer: 'github_repository', path: 'name' },
             installationId: { integration: 'github' },
