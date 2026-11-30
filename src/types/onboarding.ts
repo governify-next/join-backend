@@ -88,20 +88,23 @@ export type JoinLinkCreateInput = JoinLinkCreateInputBase &
         | { scopeNameFromRepository: false; scopeName: string }
     );
 
+export interface Info {
+    title: string;
+    description: string;
+    example: string;
+}
+
 export interface GuaranteeTemplate {
     _id: string;
     name: string;
-    info: {
-        title: string;
-        description: string;
-        example: string;
-    };
+    info: Info;
     numericExpression: string;
     comparator: null;
     threshold: null;
     window: null;
     metrics: {
         metricName: string;
+        info: Info;
         metricConfig: {
             event: {
                 eventId: string;
