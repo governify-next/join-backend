@@ -42,7 +42,7 @@ describe('evolutive onboarding publication', () => {
         async (value) => {
             const request = vi
                 .spyOn(http, 'requestJson')
-                .mockRejectedValueOnce({ details: { status: 404 } })
+                .mockResolvedValueOnce([])
                 .mockResolvedValueOnce({ name: 'template' });
             await publisher.ensureAgreementTemplate('org', 'destination', payload(value));
             const posted = JSON.parse(String(request.mock.calls[1][1]?.body));
@@ -51,13 +51,15 @@ describe('evolutive onboarding publication', () => {
     );
     it('rejects reuse of a template with a different evolutive window', async () => {
         const input = payload(evolutiveWindow);
-        vi.spyOn(http, 'requestJson').mockResolvedValue({
-            ...input.agreement.agreementTemplate,
-            isPublic: false,
-            guarantees: [
-                { ...input.agreement.agreementTemplate.guarantees[0], evolutiveWindow: null },
-            ],
-        });
+        vi.spyOn(http, 'requestJson').mockResolvedValue([
+            {
+                ...input.agreement.agreementTemplate,
+                isPublic: false,
+                guarantees: [
+                    { ...input.agreement.agreementTemplate.guarantees[0], evolutiveWindow: null },
+                ],
+            },
+        ]);
         await expect(
             publisher.ensureAgreementTemplate('org', 'destination', input),
         ).rejects.toThrow('different contents');

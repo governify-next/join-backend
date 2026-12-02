@@ -5,9 +5,6 @@ import { requestJson } from '../utils/http.js';
 import { serviceHeaders } from '../utils/serviceAuthentication.js';
 import { readPath } from './requirement.service.js';
 
-const downstreamStatus = (error: unknown) =>
-    (error as { details?: { status?: number } }).details?.status;
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
@@ -15,15 +12,6 @@ const resourceId = (resource: Record<string, unknown>, resourceName: string) => 
     const id = resource._id || resource.id;
     if (!id) throw new ValidationError(`${resourceName} did not return an ID`);
     return String(id);
-};
-
-const requestIfExists = async <T>(url: string): Promise<T | undefined> => {
-    try {
-        return await requestJson<T>(url, { headers: serviceHeaders() });
-    } catch (error) {
-        if (downstreamStatus(error) === 404) return undefined;
-        throw error;
-    }
 };
 
 const stable = (value: unknown): unknown => {
@@ -127,8 +115,13 @@ export const ensureAgreementTemplate = async (
         })),
     };
     const collectionUrl = `${bootEnv.REGISTRY_SERVICE_URL}/api/v1/organizations/${encodeURIComponent(organizationName)}/agreementTemplates`;
-    const resourceUrl = `${collectionUrl}/${encodeURIComponent(template.name)}`;
-    const existing = await requestIfExists<Record<string, unknown>>(resourceUrl);
+    const findExisting = async () =>
+        (
+            await requestJson<Record<string, unknown>[]>(collectionUrl, {
+                headers: serviceHeaders(),
+            })
+        ).find((candidate) => candidate.name === template.name);
+    const existing = await findExisting();
     if (existing) {
         if (!matchesExpected(agreementTemplateIdentity(existing), agreementTemplateIdentity(input)))
             throw new DuplicateKeyError(
@@ -144,8 +137,7 @@ export const ensureAgreementTemplate = async (
         });
         return String(created.name || template.name);
     } catch (error) {
-        const createdByConcurrentAttempt =
-            await requestIfExists<Record<string, unknown>>(resourceUrl);
+        const createdByConcurrentAttempt = await findExisting();
         if (!createdByConcurrentAttempt) throw error;
         if (
             !matchesExpected(
