@@ -30,25 +30,6 @@ const matchesExpected = (actual: Record<string, unknown>, expected: Record<strin
         stable(Object.fromEntries(Object.keys(expected).map((key) => [key, actual[key]]))),
     ) === JSON.stringify(stable(expected));
 
-const agreementTemplateIdentity = (template: Record<string, unknown>) => ({
-    name: template.name,
-    displayName: template.displayName,
-    description: template.description,
-    isPublic: template.isPublic,
-    guarantees: Array.isArray(template.guarantees)
-        ? template.guarantees.map((guarantee) => {
-              const value = guarantee as Record<string, unknown>;
-              return {
-                  guaranteeTemplateName: value.guaranteeTemplateName,
-                  comparator: value.comparator,
-                  threshold: value.threshold,
-                  window: value.window,
-                  evolutiveWindow: value.evolutiveWindow,
-              };
-          })
-        : template.guarantees,
-});
-
 const agreementCollectionIdentity = (collection: Record<string, unknown>) => ({
     name: collection.name,
     displayName: collection.displayName,
@@ -93,64 +74,6 @@ const scopeNodeIdentity = (scope: {
     type: scope.type,
     config: scope.config,
 });
-
-export const ensureAgreementTemplate = async (
-    organizationName: string,
-    organizationId: string,
-    payload: MaterializedOnboarding,
-) => {
-    const template = payload.agreement.agreementTemplate;
-    const templateAlreadyBelongsToOrganization = String(template.orgId) === organizationId;
-    const input = {
-        name: template.name,
-        displayName: template.displayName,
-        description: template.description,
-        isPublic: templateAlreadyBelongsToOrganization ? template.isPublic : false,
-        guarantees: template.guarantees.map((guarantee) => ({
-            guaranteeTemplateName: guarantee.guaranteeTemplateName,
-            comparator: guarantee.comparator,
-            threshold: guarantee.threshold,
-            window: guarantee.window,
-            evolutiveWindow: guarantee.evolutiveWindow,
-        })),
-    };
-    const collectionUrl = `${bootEnv.REGISTRY_SERVICE_URL}/api/v1/organizations/${encodeURIComponent(organizationName)}/agreementTemplates`;
-    const findExisting = async () =>
-        (
-            await requestJson<Record<string, unknown>[]>(collectionUrl, {
-                headers: serviceHeaders(),
-            })
-        ).find((candidate) => candidate.name === template.name);
-    const existing = await findExisting();
-    if (existing) {
-        if (!matchesExpected(agreementTemplateIdentity(existing), agreementTemplateIdentity(input)))
-            throw new DuplicateKeyError(
-                `Agreement template '${template.name}' already exists with different contents`,
-            );
-        return template.name;
-    }
-    try {
-        const created = await requestJson<Record<string, unknown>>(collectionUrl, {
-            method: 'POST',
-            headers: serviceHeaders(),
-            body: JSON.stringify(input),
-        });
-        return String(created.name || template.name);
-    } catch (error) {
-        const createdByConcurrentAttempt = await findExisting();
-        if (!createdByConcurrentAttempt) throw error;
-        if (
-            !matchesExpected(
-                agreementTemplateIdentity(createdByConcurrentAttempt),
-                agreementTemplateIdentity(input),
-            )
-        )
-            throw new DuplicateKeyError(
-                `Agreement template '${template.name}' already exists with different contents`,
-            );
-        return template.name;
-    }
-};
 
 export const ensureScope = async (
     onboardingId: string,
@@ -271,9 +194,9 @@ export const ensureAgreementVersion = async (
     organizationName: string,
     scopeId: string,
     collectionId: string,
-    agreementTemplateName: string,
     payload: MaterializedOnboarding,
 ) => {
+    const agreementTemplate = payload.agreement.agreementTemplate;
     const versionsUrl = `${bootEnv.REGISTRY_SERVICE_URL}/api/v1/organizations/${encodeURIComponent(organizationName)}/scopes/${encodeURIComponent(scopeId)}/agreementCollections/${encodeURIComponent(collectionId)}/agreementVersions`;
     const versions = await requestJson<
         {
@@ -287,7 +210,7 @@ export const ensureAgreementVersion = async (
     if (versions.length) {
         const existing = versions.at(-1)!;
         if (
-            String(existing.contract?.agreementTemplateName) !== agreementTemplateName ||
+            String(existing.contract?.agreementTemplateName) !== agreementTemplate.name ||
             !sameValidity(existing.contract?.validity, validity as Record<string, unknown>)
         )
             throw new DuplicateKeyError(
@@ -306,7 +229,7 @@ export const ensureAgreementVersion = async (
         body: JSON.stringify({
             contract: {
                 ...payload.agreement.contract,
-                agreementTemplateName,
+                agreementTemplateId: agreementTemplate._id,
             },
             signatures,
         }),

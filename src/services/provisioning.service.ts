@@ -17,7 +17,6 @@ const logger = getLogger().setTag('provisioning.service.ts');
 const PROVISIONING_CHECKPOINTS = [
     'validated',
     'materialized',
-    'agreementTemplate',
     'scope',
     'agreementCollection',
     'agreementVersion',
@@ -126,15 +125,6 @@ const provision = async (onboarding: IOnboarding) => {
     delete payload.scope.organizationName;
     payload.scope.organizationId = organizationId;
     const scopeName = String(readPath(payload.scope, 'name'));
-    let agreementTemplateName = String(onboarding.result?.agreementTemplateName || '');
-    if (!onboarding.checkpoints.includes('agreementTemplate') || !agreementTemplateName) {
-        agreementTemplateName = await ecosystem.ensureAgreementTemplate(
-            organizationName,
-            organizationId,
-            payload,
-        );
-        await checkpoint(onboarding, 'agreementTemplate', { agreementTemplateName });
-    }
     const onboardingResourceId = onboarding._id.toString();
     const storedScopeId = String(onboarding.result?.scopeId || '');
     let scopeId = storedScopeId || onboardingResourceId;
@@ -174,7 +164,6 @@ const provision = async (onboarding: IOnboarding) => {
             organizationName,
             scopeId,
             collectionId,
-            agreementTemplateName,
             payload,
         );
         agreementVersionNumber = Number(agreementVersion.versionNumber);

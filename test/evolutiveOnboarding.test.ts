@@ -37,33 +37,6 @@ const payload = (value: typeof evolutiveWindow | null): MaterializedOnboarding =
 });
 
 describe('evolutive onboarding publication', () => {
-    it.each([evolutiveWindow, null])(
-        'preserves evolutiveWindow %j when copying templates',
-        async (value) => {
-            const request = vi
-                .spyOn(http, 'requestJson')
-                .mockResolvedValueOnce([])
-                .mockResolvedValueOnce({ name: 'template' });
-            await publisher.ensureAgreementTemplate('org', 'destination', payload(value));
-            const posted = JSON.parse(String(request.mock.calls[1][1]?.body));
-            expect(posted.guarantees[0].evolutiveWindow).toEqual(value);
-        },
-    );
-    it('rejects reuse of a template with a different evolutive window', async () => {
-        const input = payload(evolutiveWindow);
-        vi.spyOn(http, 'requestJson').mockResolvedValue([
-            {
-                ...input.agreement.agreementTemplate,
-                isPublic: false,
-                guarantees: [
-                    { ...input.agreement.agreementTemplate.guarantees[0], evolutiveWindow: null },
-                ],
-            },
-        ]);
-        await expect(
-            publisher.ensureAgreementTemplate('org', 'destination', input),
-        ).rejects.toThrow('different contents');
-    });
     it('requests enabled evolutive tasks on every retry and accepts an empty result for null windows', async () => {
         const request = vi.spyOn(http, 'requestJson').mockResolvedValue([]);
         for (let attempt = 0; attempt < 2; attempt++)
@@ -97,7 +70,6 @@ describe('evolutive onboarding publication', () => {
             checkpoints: [
                 'validated',
                 'materialized',
-                'agreementTemplate',
                 'scope',
                 'agreementCollection',
                 'agreementVersion',
@@ -105,7 +77,6 @@ describe('evolutive onboarding publication', () => {
             ],
             result: {
                 materialized: input,
-                agreementTemplateName: 'template',
                 scopeId: 'scope',
                 collectionId: 'collection',
                 collectionName: 'Collection',
