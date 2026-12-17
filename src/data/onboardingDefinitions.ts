@@ -42,49 +42,53 @@ const literalBindings = (values: Record<string, unknown>) =>
 
 // Complete Join definition for Registry Agreement Template tpa-UCLM.
 const tpaUclm: DefinitionFactory = (agreementTemplate, guaranteeTemplates) => {
-    const projectFetcher = 'FT_GQL_GITHUB_PROJECTV2_ITEMS';
-    const basicProjectFetcher = 'FT_GQL_GITHUB_PROJECTV2_ITEMS_BASIC';
-    const pullRequestFetcher = 'FT_GQL_GITHUB_PULL_REQUESTS';
     const columns: Record<GitHubColumn, string> = {
         inProgress: 'github_in_progress_columns',
         inReview: 'github_in_review_columns',
         done: 'github_done_columns',
     };
     const metrics: Record<string, MetricRule> = {
-        COUNT_INPROGRESS_ISSUES_WITH_ASSOCIATED_BRANCHES: { column: 'inProgress' },
-        COUNT_BRANCHES_ASSOCIATED_TO_INPROGRESS_ISSUES: { column: 'inProgress' },
-        COUNT_INPROGRESS_ISSUES: { column: 'inProgress' },
-        COUNT_INREVIEW_ISSUES_WITH_ASSOCIATED_OPEN_PR: {
+        MT_COUNT_SNAP_GQL_GITHUB_ISSUES_WITH_BRANCHES_IN_PROGRESS_COLUMN_TASK_TYPE: {
+            column: 'inProgress',
+        },
+        MT_COUNT_SNAP_GQL_GITHUB_ISSUES_WITH_DIFFERENT_BRANCHES_IN_PROGRESS_COLUMN_TASK_TYPE: {
+            column: 'inProgress',
+        },
+        MT_COUNT_SNAP_GQL_GITHUB_ISSUES_IN_PROGRESS_COLUMN_TASK_TYPE: { column: 'inProgress' },
+        MT_COUNT_SNAP_GQL_GITHUB_ISSUES_WITH_PULL_REQUESTS_OPEN_STATUS_IN_REVIEW_COLUMN_TASK_TYPE: {
             column: 'inReview',
             process: { status: 'OPEN' },
         },
-        COUNT_INREVIEW_ISSUES: { column: 'inReview' },
-        COUNT_DONE_ISSUES_WITH_ASSOCIATED_CLOSED_PR: {
+        MT_COUNT_SNAP_GQL_GITHUB_ISSUES_IN_REVIEW_COLUMN_TASK_TYPE: { column: 'inReview' },
+        MT_COUNT_SNAP_GQL_GITHUB_ISSUES_WITH_PULL_REQUESTS_MERGED_STATUS_DONE_COLUMN_TASK_TYPE: {
             column: 'done',
             process: { status: 'MERGED' },
         },
-        COUNT_DONE_ISSUES: { column: 'done' },
-        COUNT_INPROGRESSISSUES_MEMBER: { column: 'inProgress', member: 'usernames' },
-        COUNT_DONEISSUES_MEMBER: { column: 'done', member: 'usernames' },
-        COUNT_MERGED_PR_WITH_POSITIVE_REVIEWS_TEAM: {
+        MT_COUNT_SNAP_GQL_GITHUB_ISSUES_DONE_COLUMN_TASK_TYPE: { column: 'done' },
+        MT_COUNT_SNAP_GQL_GITHUB_ISSUES_IN_PROGRESS_COLUMN_ASSIGNED_TO_MEMBERS_TASK_TYPE: {
+            column: 'inProgress',
+            member: 'usernames',
+        },
+        MT_COUNT_SNAP_GQL_GITHUB_ISSUES_UPDATED_IN_PERIOD_DONE_COLUMN_ASSIGNED_TO_MEMBERS_TASK_TYPE:
+            { column: 'done', member: 'usernames' },
+        MT_COUNT_HIST_GQL_GITHUB_MERGED_PULL_REQUESTS_WITH_REVIEWS_APPROVED_STATE: {
             process: { reviewState: 'APPROVED' },
         },
-        COUNT_PR_MERGED_TEAM: {},
-        COUNT_MERGED_PR_WITH_POSITIVE_REVIEWS_MEMBER: {
-            member: 'username',
-            process: { reviewState: 'APPROVED' },
-        },
-        COUNT_PR_MERGED_MEMBER: { member: 'username' },
-    };
-    const projectFields: Record<string, ValueBinding> = {
-        projectIds: { answer: 'github_project', path: 'id', transform: 'toArray' },
-        statusFieldId: { answer: 'github_status_field', path: 'id' },
-        installationId: { integration: 'github' },
+        MT_COUNT_HIST_GQL_GITHUB_MERGED_PULL_REQUESTS: {},
+        MT_COUNT_HIST_GQL_GITHUB_MERGED_PULL_REQUESTS_WITH_REVIEWS_APPROVED_STATE_MERGED_BY_MEMBER:
+            {
+                member: 'username',
+                process: { reviewState: 'APPROVED' },
+            },
+        MT_COUNT_HIST_GQL_GITHUB_MERGED_PULL_REQUESTS_MERGED_BY_MEMBER: { member: 'username' },
     };
     const fetchers: Record<string, Record<string, ValueBinding>> = {
-        [projectFetcher]: projectFields,
-        [basicProjectFetcher]: projectFields,
-        [pullRequestFetcher]: {
+        FT_SNAP_GQL_GITHUB_PROJECTV2_ITEMS: {
+            projectIds: { answer: 'github_project', path: 'id', transform: 'toArray' },
+            statusFieldId: { answer: 'github_status_field', path: 'id' },
+            installationId: { integration: 'github' },
+        },
+        FT_HIST_GQL_GITHUB_PULL_REQUESTS: {
             owner: { answer: 'github_repository', path: 'owner' },
             repository: { answer: 'github_repository', path: 'name' },
             installationId: { integration: 'github' },

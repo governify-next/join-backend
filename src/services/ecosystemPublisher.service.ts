@@ -5,9 +5,6 @@ import { requestJson } from '../utils/http.js';
 import { serviceHeaders } from '../utils/serviceAuthentication.js';
 import { readPath } from './requirement.service.js';
 
-const downstreamStatus = (error: unknown) =>
-    (error as { details?: { status?: number } }).details?.status;
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
@@ -15,15 +12,6 @@ const resourceId = (resource: Record<string, unknown>, resourceName: string) => 
     const id = resource._id || resource.id;
     if (!id) throw new ValidationError(`${resourceName} did not return an ID`);
     return String(id);
-};
-
-const requestIfExists = async <T>(url: string): Promise<T | undefined> => {
-    try {
-        return await requestJson<T>(url, { headers: serviceHeaders() });
-    } catch (error) {
-        if (downstreamStatus(error) === 404) return undefined;
-        throw error;
-    }
 };
 
 const stable = (value: unknown): unknown => {
@@ -42,31 +30,11 @@ const matchesExpected = (actual: Record<string, unknown>, expected: Record<strin
         stable(Object.fromEntries(Object.keys(expected).map((key) => [key, actual[key]]))),
     ) === JSON.stringify(stable(expected));
 
-const agreementTemplateIdentity = (template: Record<string, unknown>) => ({
-    name: template.name,
-    displayName: template.displayName,
-    description: template.description,
-    isPublic: template.isPublic,
-    guarantees: Array.isArray(template.guarantees)
-        ? template.guarantees.map((guarantee) => {
-              const value = guarantee as Record<string, unknown>;
-              return {
-                  guaranteeTemplateName: value.guaranteeTemplateName,
-                  comparator: value.comparator,
-                  threshold: value.threshold,
-                  window: value.window,
-                  evolutiveWindow: value.evolutiveWindow,
-              };
-          })
-        : template.guarantees,
-});
-
 const agreementCollectionIdentity = (collection: Record<string, unknown>) => ({
     name: collection.name,
     displayName: collection.displayName,
     description: collection.description,
     fields: collection.fields,
-    permissions: collection.permissions,
 });
 
 const sameValidity = (left: Record<string, unknown> | undefined, right: Record<string, unknown>) =>
@@ -106,60 +74,6 @@ const scopeNodeIdentity = (scope: {
     type: scope.type,
     config: scope.config,
 });
-
-export const ensureAgreementTemplate = async (
-    organizationName: string,
-    organizationId: string,
-    payload: MaterializedOnboarding,
-) => {
-    const template = payload.agreement.agreementTemplate;
-    const templateAlreadyBelongsToOrganization = String(template.orgId) === organizationId;
-    const input = {
-        name: template.name,
-        displayName: template.displayName,
-        description: template.description,
-        isPublic: templateAlreadyBelongsToOrganization ? template.isPublic : false,
-        guarantees: template.guarantees.map((guarantee) => ({
-            guaranteeTemplateName: guarantee.guaranteeTemplateName,
-            comparator: guarantee.comparator,
-            threshold: guarantee.threshold,
-            window: guarantee.window,
-            evolutiveWindow: guarantee.evolutiveWindow,
-        })),
-    };
-    const collectionUrl = `${bootEnv.REGISTRY_SERVICE_URL}/api/v1/organizations/${encodeURIComponent(organizationName)}/agreementTemplates`;
-    const resourceUrl = `${collectionUrl}/${encodeURIComponent(template.name)}`;
-    const existing = await requestIfExists<Record<string, unknown>>(resourceUrl);
-    if (existing) {
-        if (!matchesExpected(agreementTemplateIdentity(existing), agreementTemplateIdentity(input)))
-            throw new DuplicateKeyError(
-                `Agreement template '${template.name}' already exists with different contents`,
-            );
-        return template.name;
-    }
-    try {
-        const created = await requestJson<Record<string, unknown>>(collectionUrl, {
-            method: 'POST',
-            headers: serviceHeaders(),
-            body: JSON.stringify(input),
-        });
-        return String(created.name || template.name);
-    } catch (error) {
-        const createdByConcurrentAttempt =
-            await requestIfExists<Record<string, unknown>>(resourceUrl);
-        if (!createdByConcurrentAttempt) throw error;
-        if (
-            !matchesExpected(
-                agreementTemplateIdentity(createdByConcurrentAttempt),
-                agreementTemplateIdentity(input),
-            )
-        )
-            throw new DuplicateKeyError(
-                `Agreement template '${template.name}' already exists with different contents`,
-            );
-        return template.name;
-    }
-};
 
 export const ensureScope = async (
     onboardingId: string,
@@ -280,9 +194,9 @@ export const ensureAgreementVersion = async (
     organizationName: string,
     scopeId: string,
     collectionId: string,
-    agreementTemplateName: string,
     payload: MaterializedOnboarding,
 ) => {
+    const agreementTemplate = payload.agreement.agreementTemplate;
     const versionsUrl = `${bootEnv.REGISTRY_SERVICE_URL}/api/v1/organizations/${encodeURIComponent(organizationName)}/scopes/${encodeURIComponent(scopeId)}/agreementCollections/${encodeURIComponent(collectionId)}/agreementVersions`;
     const versions = await requestJson<
         {
@@ -296,7 +210,7 @@ export const ensureAgreementVersion = async (
     if (versions.length) {
         const existing = versions.at(-1)!;
         if (
-            String(existing.contract?.agreementTemplateName) !== agreementTemplateName ||
+            String(existing.contract?.agreementTemplateName) !== agreementTemplate.name ||
             !sameValidity(existing.contract?.validity, validity as Record<string, unknown>)
         )
             throw new DuplicateKeyError(
@@ -315,7 +229,7 @@ export const ensureAgreementVersion = async (
         body: JSON.stringify({
             contract: {
                 ...payload.agreement.contract,
-                agreementTemplateName,
+                agreementTemplateId: agreementTemplate._id,
             },
             signatures,
         }),
