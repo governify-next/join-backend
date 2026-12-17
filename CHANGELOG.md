@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.0](https://github.com/governify-next/join-backend/compare/v1.3.0...v1.4.0) (2026-12-17)
+
+
+### Features
+
+* new release ([5e050bb](https://github.com/governify-next/join-backend/commit/5e050bbadb403f4d9f4a4399d22a294219f324ed))
+
+
+### Bug Fixes
+
+* unify authentication scheme to BearerAuth across API endpoints ([ecc99fd](https://github.com/governify-next/join-backend/commit/ecc99fd657c4a04c22471171e6d408f795a45b54))
+* update legacy configuration defaults and improve test setup ([79fb0b2](https://github.com/governify-next/join-backend/commit/79fb0b274f86f5cc0df06766eca3bd19459df58f))
+
 ## [1.3.0](https://github.com/governify-next/join-backend/compare/v1.2.0...v1.3.0) (2026-09-29)
 
 
